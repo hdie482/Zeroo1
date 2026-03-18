@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Custom AI</title>
+    <style>
+        :root { --bg: #050505; --smoke: rgba(0, 102, 255, 0.4); --accent: #1a73e8; }
+        body, html { margin: 0; padding: 0; height: 100%; background: var(--bg); color: white; font-family: sans-serif; overflow: hidden; }
+        .smoke-overlay { position: fixed; width: 100%; height: 100%; z-index: -1; filter: blur(80px); pointer-events: none; }
+        .smoke-left { position: absolute; top: 20%; left: -100px; width: 300px; height: 300px; background: var(--smoke); animation: drift 10s infinite alternate; }
+        .smoke-bottom { position: absolute; bottom: -50px; right: 10%; width: 400px; height: 200px; background: rgba(0, 70, 180, 0.3); animation: drift 15s infinite alternate-reverse; }
+        @keyframes drift { from { transform: translate(0, 0); } to { transform: translate(30px, 40px); } }
+        .chat-container { display: flex; flex-direction: column; height: 100dvh; padding: 15px; box-sizing: border-box; }
+        #chat-history { flex-grow: 1; overflow-y: auto; margin-bottom: 15px; display: flex; flex-direction: column; gap: 15px; }
+        .message { max-width: 85%; padding: 12px 16px; border-radius: 18px; font-size: 15px; line-height: 1.4; word-wrap: break-word; }
+        .user-msg { align-self: flex-end; background: #303030; }
+        .ai-msg { align-self: flex-start; border-left: 2px solid var(--accent); }
+        .chat-img { max-width: 100%; border-radius: 10px; margin-top: 10px; }
+        .input-area { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(15px); border-radius: 30px; padding: 8px 15px; display: flex; align-items: center; box-shadow: 0 0 20px var(--smoke); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .plus-btn { width: 35px; height: 35px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: white; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 22px; margin-right: 10px; }
+        input { flex-grow: 1; background: transparent; border: none; color: white; padding: 10px; outline: none; font-size: 16px; }
+        #send-btn { background: var(--accent); border: none; color: white; border-radius: 50%; width: 35px; height: 35px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="smoke-overlay"><div class="smoke-left"></div><div class="smoke-bottom"></div></div>
+    <div class="chat-container">
+        <div id="chat-history"><div class="message ai-msg">Online. How can I help?</div></div>
+        <div class="input-area">
+            <label class="plus-btn" for="file-input">+</label>
+            <input type="file" id="file-input" accept="image/*" style="display:none;" onchange="handleImage(this)">
+            <input type="text" id="user-input" placeholder="Message..." autocomplete="off">
+            <button id="send-btn" onclick="sendMessage()">↑</button>
+        </div>
+    </div>
+    <script>
+        // Integrated your Gemini Key here
+        const API_KEY = "AIzaSyCg8Gb4Yav1q9pyenbGM1BhGzla2ph5XQw"; 
+        let currentImg = null;
+
+        function handleImage(i) {
+            const f = i.files[0];
+            const r = new FileReader();
+            r.onload = (e) => { currentImg = e.target.result.split(',')[1]; alert("Image loaded!"); };
+            r.readAsDataURL(f);
+        }
+
+        async function sendMessage() {
+            const ui = document.getElementById('user-input');
+            const text = ui.value.trim();
+            if (!text && !currentImg) return;
+            appendMessage(text, 'user-msg');
+            ui.value = "";
+            const temp = appendMessage("Thinking...", 'ai-msg');
+            try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${API_KEY}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: text || "Describe this" }, ...(currentImg ? [{ inline_data: { mime_type: "image/jpeg", data: currentImg } }] : [])] }]
+                    })
+                });
+                const d = await res.json();
+                temp.innerText = d.candidates[0].content.parts[0].text;
+                currentImg = null;
+            } catch (err) { temp.innerText = "Check if your API key was disabled by GitHub."; }
+        }
+
+        function appendMessage(t, c) {
+            const d = document.createElement('div'); d.className = `message ${c}`; d.innerText = t;
+            const h = document.getElementById('chat-history');
+            h.appendChild(d); h.scrollTop = h.scrollHeight;
+            return d;
+        }
+    </script>
+</body>
+</html>
